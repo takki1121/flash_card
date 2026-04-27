@@ -83,6 +83,7 @@
 		if (state.screen === "result") {
 			FlashcardView.renderResultView(root, state, {
 				onRestart: restartFromBeginning,
+				onReset: resetAll,
 				onReviewIncorrect: startIncorrectReview,
 			});
 			return;
@@ -92,6 +93,8 @@
 			syncDisplayProgress();
 			FlashcardView.renderStudyView(root, state, {
 				onReset: resetAll,
+				onRestart: restartFromBeginning,
+				onReviewIncorrect: startIncorrectReview,
 				onBackToResult: backToResultScreen,
 				onCorrect: function () {
 					setAnswer("correct");
@@ -107,6 +110,8 @@
 		syncDisplayProgress();
 		FlashcardView.renderStudyView(root, state, {
 			onReset: resetAll,
+			onRestart: restartFromBeginning,
+			onReviewIncorrect: startIncorrectReview,
 			onCorrect: function () {
 				setAnswer("correct");
 			},
@@ -220,12 +225,10 @@
 		state.screen = "study";
 		state.currentIndex = 0;
 		state.side = "question";
-		state.answers = FlashcardStorage.createEmptyAnswers(state.totalCount);
 		state.reviewCardIndexes = [];
 		state.reviewCursor = 0;
 		syncDisplayProgress();
 		syncCurrentCard();
-		FlashcardStorage.resetState();
 		saveCurrentState();
 		renderCurrentView();
 	}
@@ -244,7 +247,7 @@
 
 	// 不正解カードだけのレビュー画面へ入る。
 	function startIncorrectReview() {
-		if (!state || state.screen !== "result") {
+		if (!state || state.screen === "error") {
 			return;
 		}
 

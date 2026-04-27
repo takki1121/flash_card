@@ -73,6 +73,55 @@
 		return button;
 	}
 
+	// 下部固定タブバーを作る。
+	function createBottomTabBar(state, actions) {
+		var stats = getAnswerStats(state.answers || []);
+
+		var nav = document.createElement("nav");
+		nav.className = "fixed inset-x-0 bottom-0 z-40";
+
+		var shell = document.createElement("div");
+		shell.className = "mx-auto w-full max-w-3xl px-4 pb-4";
+
+		var bar = document.createElement("div");
+		bar.className = "grid grid-cols-3 gap-2 rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-slate-200 backdrop-blur";
+
+		function createTabButton(iconClass, label, onClick, isDisabled) {
+			var button = document.createElement("button");
+			button.type = "button";
+			button.className =
+				"flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-xs font-semibold " +
+				(isDisabled
+					? "cursor-not-allowed text-slate-300"
+					: "text-slate-700 hover:bg-slate-100 active:scale-[0.98]");
+			button.disabled = !!isDisabled;
+
+			if (!isDisabled && typeof onClick === "function") {
+				button.addEventListener("click", onClick);
+			}
+
+			var icon = document.createElement("i");
+			icon.className = iconClass + " text-base";
+
+			var text = document.createElement("span");
+			text.textContent = label;
+
+			button.appendChild(icon);
+			button.appendChild(text);
+			return button;
+		}
+
+		bar.appendChild(createTabButton("fa-solid fa-rotate-left", "再開", actions && actions.onRestart, false));
+		bar.appendChild(createTabButton("fa-solid fa-trash", "リセット", actions && actions.onReset, false));
+		bar.appendChild(
+			createTabButton("fa-solid fa-triangle-exclamation", "不正解のみ", actions && actions.onReviewIncorrect, stats.incorrect === 0)
+		);
+
+		shell.appendChild(bar);
+		nav.appendChild(shell);
+		return nav;
+	}
+
 	// 学習画面を描画する。
 	function renderStudyView(root, state, actions) {
 		clearRoot(root);
@@ -114,14 +163,6 @@
 			);
 			rightHeader.appendChild(backButton);
 		}
-
-		var resetButton = createButton(
-			"リセット",
-			"rounded-xl bg-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-300",
-			actions && actions.onReset
-		);
-
-		rightHeader.appendChild(resetButton);
 
 		header.appendChild(leftHeader);
 		header.appendChild(rightHeader);
@@ -170,6 +211,7 @@
 		}
 
 		root.appendChild(outer);
+		root.appendChild(createBottomTabBar(state, actions));
 	}
 
 	// 結果画面を描画する。
@@ -189,27 +231,8 @@
 		progress.className = "text-sm font-medium text-slate-600";
 		progress.textContent = String(state.totalCount) + " / " + String(state.totalCount);
 
-		var buttonWrap = document.createElement("div");
-		buttonWrap.className = "flex items-center gap-2";
-
-		var reviewButton = createButton(
-			"不正解カードだけ見る",
-			"rounded-xl bg-amber-500 px-3 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-amber-300",
-			actions && actions.onReviewIncorrect,
-			stats.incorrect === 0
-		);
-
-		var restartButton = createButton(
-			"再開",
-			"rounded-xl bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700",
-			actions && actions.onRestart
-		);
-
-		buttonWrap.appendChild(reviewButton);
-		buttonWrap.appendChild(restartButton);
-
 		header.appendChild(progress);
-		header.appendChild(buttonWrap);
+		header.appendChild(document.createElement("div"));
 
 		var summary = createPanel();
 		summary.className += " space-y-3";
@@ -266,6 +289,7 @@
 		outer.appendChild(incorrectPanel);
 
 		root.appendChild(outer);
+		root.appendChild(createBottomTabBar(state, actions));
 	}
 
 	// エラー画面を描画する。
