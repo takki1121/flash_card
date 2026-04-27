@@ -59,11 +59,14 @@
 	}
 
 	// 共通のボタンを作る。
-	function createButton(label, className, onClick) {
+	function createButton(label, className, onClick, isDisabled) {
 		var button = document.createElement("button");
 		button.type = "button";
 		button.textContent = label;
 		button.className = className;
+		if (isDisabled) {
+			button.disabled = true;
+		}
 		if (typeof onClick === "function") {
 			button.addEventListener("click", onClick);
 		}
@@ -79,11 +82,38 @@
 		applyOrientationClasses(outer);
 
 		var header = createPanel();
-		header.className += " flex items-center justify-between gap-3";
+		header.className += " flex flex-wrap items-center justify-between gap-3";
+
+		var displayIndex = typeof state.displayIndex === "number" ? state.displayIndex : state.currentIndex;
+		var displayTotalCount = typeof state.displayTotalCount === "number" ? state.displayTotalCount : state.totalCount;
+
+		var leftHeader = document.createElement("div");
+		leftHeader.className = "flex items-center gap-2";
 
 		var progress = document.createElement("p");
 		progress.className = "text-sm font-medium text-slate-600";
-		progress.textContent = formatProgress(state.currentIndex, state.totalCount);
+		progress.textContent = formatProgress(displayIndex, displayTotalCount);
+
+		leftHeader.appendChild(progress);
+
+		if (state.screen === "incorrectReview") {
+			var reviewBadge = document.createElement("span");
+			reviewBadge.className = "rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-700";
+			reviewBadge.textContent = "不正解のみ";
+			leftHeader.appendChild(reviewBadge);
+		}
+
+		var rightHeader = document.createElement("div");
+		rightHeader.className = "flex items-center gap-2";
+
+		if (state.screen === "incorrectReview" && actions && actions.onBackToResult) {
+			var backButton = createButton(
+				"結果へ戻る",
+				"rounded-xl bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700",
+				actions.onBackToResult
+			);
+			rightHeader.appendChild(backButton);
+		}
 
 		var resetButton = createButton(
 			"リセット",
@@ -91,8 +121,10 @@
 			actions && actions.onReset
 		);
 
-		header.appendChild(progress);
-		header.appendChild(resetButton);
+		rightHeader.appendChild(resetButton);
+
+		header.appendChild(leftHeader);
+		header.appendChild(rightHeader);
 
 		var card = createPanel();
 		card.className += " min-h-64 flex-1";
@@ -151,11 +183,21 @@
 		outer.className = "space-y-4";
 
 		var header = createPanel();
-		header.className += " flex items-center justify-between gap-3";
+		header.className += " flex flex-wrap items-center justify-between gap-3";
 
 		var progress = document.createElement("p");
 		progress.className = "text-sm font-medium text-slate-600";
 		progress.textContent = String(state.totalCount) + " / " + String(state.totalCount);
+
+		var buttonWrap = document.createElement("div");
+		buttonWrap.className = "flex items-center gap-2";
+
+		var reviewButton = createButton(
+			"不正解カードだけ見る",
+			"rounded-xl bg-amber-500 px-3 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-amber-300",
+			actions && actions.onReviewIncorrect,
+			stats.incorrect === 0
+		);
 
 		var restartButton = createButton(
 			"再開",
@@ -163,8 +205,11 @@
 			actions && actions.onRestart
 		);
 
+		buttonWrap.appendChild(reviewButton);
+		buttonWrap.appendChild(restartButton);
+
 		header.appendChild(progress);
-		header.appendChild(restartButton);
+		header.appendChild(buttonWrap);
 
 		var summary = createPanel();
 		summary.className += " space-y-3";

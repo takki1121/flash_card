@@ -3,7 +3,7 @@
 (function () {
 	// 学習画面かどうかを確認する。
 	function isStudyScreen(state) {
-		return state && state.screen === "study";
+		return state && (state.screen === "study" || state.screen === "incorrectReview");
 	}
 
 	// キーボード操作を登録する。

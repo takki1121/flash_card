@@ -8,6 +8,17 @@
 	var unbindTapHandler = null;
 	var unbindSwipeHandlers = null;
 
+	// 不正解カードの一覧を作る。
+	function getIncorrectCardIndexes() {
+		var indexes = [];
+		for (var i = 0; i < state.answers.length; i += 1) {
+			if (state.answers[i] === "incorrect") {
+				indexes.push(i);
+			}
+		}
+		return indexes;
+	}
+
 	// 画面用の状態を作る。
 	function createState(totalCount, restoredState) {
 		var answers = restoredState && Array.isArray(restoredState.answers)
@@ -24,8 +35,24 @@
 			side: "question",
 			answers: answers,
 			totalCount: totalCount,
+			displayIndex: 0,
+			displayTotalCount: totalCount,
+			reviewCardIndexes: [],
+			reviewCursor: 0,
 			message: "",
 		};
+	}
+
+	// 表示用の進捗を状態へ反映する。
+	function syncDisplayProgress() {
+		if (state.screen === "incorrectReview") {
+			state.displayIndex = state.reviewCursor;
+			state.displayTotalCount = state.reviewCardIndexes.length;
+			return;
+		}
+
+		state.displayIndex = state.currentIndex;
+		state.displayTotalCount = state.totalCount;
 	}
 
 	// 現在のカードを状態に反映する。
@@ -56,11 +83,28 @@
 		if (state.screen === "result") {
 			FlashcardView.renderResultView(root, state, {
 				onRestart: restartFromBeginning,
+				onReviewIncorrect: startIncorrectReview,
+			});
+			return;
+		}
+
+		if (state.screen === "incorrectReview") {
+			syncDisplayProgress();
+			FlashcardView.renderStudyView(root, state, {
+				onReset: resetAll,
+				onBackToResult: backToResultScreen,
+				onCorrect: function () {
+					setAnswer("correct");
+				},
+				onIncorrect: function () {
+					setAnswer("incorrect");
+				},
 			});
 			return;
 		}
 
 		syncCurrentCard();
+		syncDisplayProgress();
 		FlashcardView.renderStudyView(root, state, {
 			onReset: resetAll,
 			onCorrect: function () {
@@ -74,7 +118,7 @@
 
 	// 学習画面で問題文と答え文を切り替える。
 	function toggleSide() {
-		if (!state || state.screen !== "study") {
+		if (!state || (state.screen !== "study" && state.screen !== "incorrectReview")) {
 			return;
 		}
 
@@ -84,13 +128,30 @@
 
 	// 次のカードへ進む。
 	function goNext() {
-		if (!state || state.screen !== "study") {
+		if (!state || (state.screen !== "study" && state.screen !== "incorrectReview")) {
+			return;
+		}
+
+		if (state.screen === "incorrectReview") {
+			if (state.reviewCursor >= state.reviewCardIndexes.length - 1) {
+				backToResultScreen();
+				return;
+			}
+
+			state.reviewCursor += 1;
+			state.currentIndex = state.reviewCardIndexes[state.reviewCursor];
+			state.side = "question";
+			syncCurrentCard();
+			syncDisplayProgress();
+			saveCurrentState();
+			renderCurrentView();
 			return;
 		}
 
 		if (state.currentIndex >= state.totalCount - 1) {
 			state.screen = "result";
 			state.side = "question";
+			syncDisplayProgress();
 			saveCurrentState();
 			renderCurrentView();
 			return;
@@ -105,7 +166,22 @@
 
 	// 前のカードへ戻る。
 	function goPrev() {
-		if (!state || state.screen !== "study") {
+		if (!state || (state.screen !== "study" && state.screen !== "incorrectReview")) {
+			return;
+		}
+
+		if (state.screen === "incorrectReview") {
+			if (state.reviewCursor <= 0) {
+				return;
+			}
+
+			state.reviewCursor -= 1;
+			state.currentIndex = state.reviewCardIndexes[state.reviewCursor];
+			state.side = "question";
+			syncCurrentCard();
+			syncDisplayProgress();
+			saveCurrentState();
+			renderCurrentView();
 			return;
 		}
 
@@ -122,7 +198,7 @@
 
 	// 正解/不正解を設定する。
 	function setAnswer(status) {
-		if (!state || state.screen !== "study") {
+		if (!state || (state.screen !== "study" && state.screen !== "incorrectReview")) {
 			return;
 		}
 
@@ -145,8 +221,45 @@
 		state.currentIndex = 0;
 		state.side = "question";
 		state.answers = FlashcardStorage.createEmptyAnswers(state.totalCount);
+		state.reviewCardIndexes = [];
+		state.reviewCursor = 0;
+		syncDisplayProgress();
 		syncCurrentCard();
 		FlashcardStorage.resetState();
+		saveCurrentState();
+		renderCurrentView();
+	}
+
+	// 結果画面へ戻る。
+	function backToResultScreen() {
+		if (!state) {
+			return;
+		}
+
+		state.screen = "result";
+		state.side = "question";
+		syncDisplayProgress();
+		renderCurrentView();
+	}
+
+	// 不正解カードだけのレビュー画面へ入る。
+	function startIncorrectReview() {
+		if (!state || state.screen !== "result") {
+			return;
+		}
+
+		var incorrectIndexes = getIncorrectCardIndexes();
+		if (incorrectIndexes.length === 0) {
+			return;
+		}
+
+		state.screen = "incorrectReview";
+		state.reviewCardIndexes = incorrectIndexes;
+		state.reviewCursor = 0;
+		state.currentIndex = incorrectIndexes[0];
+		state.side = "question";
+		syncCurrentCard();
+		syncDisplayProgress();
 		saveCurrentState();
 		renderCurrentView();
 	}
@@ -162,6 +275,9 @@
 		state.currentIndex = 0;
 		state.side = "question";
 		state.answers = FlashcardStorage.createEmptyAnswers(state.totalCount);
+		state.reviewCardIndexes = [];
+		state.reviewCursor = 0;
+		syncDisplayProgress();
 		syncCurrentCard();
 		renderCurrentView();
 	}
@@ -235,6 +351,7 @@
 		}
 
 		syncCurrentCard();
+		syncDisplayProgress();
 		bindInputHandlers();
 		bindResizeHandler();
 		renderCurrentView();
