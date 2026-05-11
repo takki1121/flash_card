@@ -137,7 +137,7 @@
 
 			var dx = touchState.lastX - touchState.startX;
 			var dy = touchState.lastY - touchState.startY;
-			var threshold = window.innerWidth / 3;
+			var threshold = window.innerWidth / 4;
 
 			// 横移動が十分に大きいときだけスワイプとして扱う。
 			if (Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy)) {
