@@ -3,6 +3,7 @@
 (function () {
 	var STORAGE_KEY = "flashcard-app-state";
 	var STORAGE_VERSION = 1;
+	var CARD_STORAGE_KEY = "flashcard-app-cards";
 	var ANSWER_UNANSWERED = "unanswered";
 
 	// 未回答で初期化した配列を作る。
@@ -82,6 +83,86 @@
 		};
 	}
 
+	// 問題データ(カード配列)を保存する。
+	function saveCards(cards) {
+		if (!Array.isArray(cards) || cards.length === 0) {
+			return false;
+		}
+
+		var normalized = [];
+		for (var i = 0; i < cards.length; i += 1) {
+			var card = cards[i];
+			if (!card || typeof card.question !== "string" || typeof card.answer !== "string") {
+				continue;
+			}
+
+			var question = card.question.trim();
+			var answer = card.answer.trim();
+			if (!question || !answer) {
+				continue;
+			}
+
+			normalized.push({ question: question, answer: answer });
+		}
+
+		if (normalized.length === 0) {
+			return false;
+		}
+
+		var payload = {
+			version: STORAGE_VERSION,
+			cards: normalized,
+		};
+		localStorage.setItem(CARD_STORAGE_KEY, JSON.stringify(payload));
+		return true;
+	}
+
+	// 保存済みの問題データを読み込む。
+	function loadCards() {
+		var raw = localStorage.getItem(CARD_STORAGE_KEY);
+		if (!raw) {
+			return null;
+		}
+
+		var parsed;
+		try {
+			parsed = JSON.parse(raw);
+		} catch (error) {
+			return null;
+		}
+
+		if (!parsed || parsed.version !== STORAGE_VERSION || !Array.isArray(parsed.cards) || parsed.cards.length === 0) {
+			return null;
+		}
+
+		var cards = [];
+		for (var i = 0; i < parsed.cards.length; i += 1) {
+			var card = parsed.cards[i];
+			if (!card || typeof card.question !== "string" || typeof card.answer !== "string") {
+				continue;
+			}
+
+			var question = card.question.trim();
+			var answer = card.answer.trim();
+			if (!question || !answer) {
+				continue;
+			}
+
+			cards.push({ question: question, answer: answer });
+		}
+
+		if (cards.length === 0) {
+			return null;
+		}
+
+		return cards;
+	}
+
+	// 保存済みの問題データを削除する。
+	function resetCards() {
+		localStorage.removeItem(CARD_STORAGE_KEY);
+	}
+
 	// 保存データを完全に削除する。
 	function resetState() {
 		localStorage.removeItem(STORAGE_KEY);
@@ -91,10 +172,14 @@
 	window.FlashcardStorage = {
 		STORAGE_KEY: STORAGE_KEY,
 		STORAGE_VERSION: STORAGE_VERSION,
+		CARD_STORAGE_KEY: CARD_STORAGE_KEY,
 		ANSWER_UNANSWERED: ANSWER_UNANSWERED,
 		createEmptyAnswers: createEmptyAnswers,
 		saveState: saveState,
 		loadState: loadState,
+		saveCards: saveCards,
+		loadCards: loadCards,
+		resetCards: resetCards,
 		resetState: resetState,
 	};
 })();

@@ -84,10 +84,33 @@
     return parseCsv(textResult.text);
   }
 
+  // ユーザーが選択したCSVファイルを読み込んでカード化する。
+  async function loadCardsFromFile(file) {
+    if (!file) {
+      return {
+        ok: false,
+        errorType: "file_error",
+        message: "CSVファイルが選択されていません。",
+      };
+    }
+
+    try {
+      var text = await file.text();
+      return parseCsv(text);
+    } catch (error) {
+      return {
+        ok: false,
+        errorType: "file_error",
+        message: "CSVファイルの読み込みに失敗しました。",
+      };
+    }
+  }
+
   // 他ファイルから使えるようにグローバルへ公開する。
   window.FlashcardData = {
     loadCsvText: loadCsvText,
     parseCsv: parseCsv,
     loadCards: loadCards,
+    loadCardsFromFile: loadCardsFromFile,
   };
 })();

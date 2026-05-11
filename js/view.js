@@ -73,6 +73,57 @@
 		return button;
 	}
 
+	// 確認モーダルを表示する。
+	function openConfirmModal(options) {
+		var title = (options && options.title) || "確認";
+		var message = (options && options.message) || "この操作を実行しますか？";
+		var onConfirm = options && options.onConfirm;
+
+		var overlay = document.createElement("div");
+		overlay.className = "fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4";
+
+		var dialog = document.createElement("div");
+		dialog.className = "w-full max-w-sm rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-200";
+
+		var titleEl = document.createElement("h3");
+		titleEl.className = "text-base font-bold text-slate-900";
+		titleEl.textContent = title;
+
+		var messageEl = document.createElement("p");
+		messageEl.className = "mt-2 text-sm text-slate-600";
+		messageEl.textContent = message;
+
+		var actions = document.createElement("div");
+		actions.className = "mt-4 grid grid-cols-2 gap-2";
+
+		var cancelButton = createButton("キャンセル", "rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200", function () {
+			document.body.removeChild(overlay);
+		});
+
+		var okButton = createButton("リセットする", "rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-700", function () {
+			document.body.removeChild(overlay);
+			if (typeof onConfirm === "function") {
+				onConfirm();
+			}
+		});
+
+		actions.appendChild(cancelButton);
+		actions.appendChild(okButton);
+
+		dialog.appendChild(titleEl);
+		dialog.appendChild(messageEl);
+		dialog.appendChild(actions);
+		overlay.appendChild(dialog);
+
+		overlay.addEventListener("click", function (event) {
+			if (event.target === overlay) {
+				document.body.removeChild(overlay);
+			}
+		});
+
+		document.body.appendChild(overlay);
+	}
+
 	// 下部固定タブバーを作る。
 	function createBottomTabBar(state, actions) {
 		var stats = getAnswerStats(state.answers || []);
@@ -84,7 +135,7 @@
 		shell.className = "mx-auto w-full max-w-3xl px-4 pb-4";
 
 		var bar = document.createElement("div");
-		bar.className = "grid grid-cols-4 gap-2 rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-slate-200 backdrop-blur";
+		bar.className = "grid grid-cols-5 gap-2 rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-slate-200 backdrop-blur";
 
 		// 左端: 進捗表示（学習/レビューは現在/総数、結果画面は総数/総数）
 		var progressWrap = document.createElement("div");
@@ -125,10 +176,29 @@
 			return button;
 		}
 
-		bar.appendChild(createTabButton("fa-solid fa-rotate-left", "再開", actions && actions.onRestart, false));
-		bar.appendChild(createTabButton("fa-solid fa-trash", "リセット", actions && actions.onReset, false));
+		// 再開ボタン
+		bar.appendChild(createTabButton("fa-solid fa-rotate-left", "はじめに戻る", actions && actions.onRestart, false));
+		// 不正解のみ（中央）
 		bar.appendChild(
 			createTabButton("fa-solid fa-triangle-exclamation", "不正解のみ", actions && actions.onReviewIncorrect, stats.incorrect === 0)
+		);
+		// 任意CSVのアップロード
+		bar.appendChild(createTabButton("fa-solid fa-file-arrow-up", "問題をアップロード", actions && actions.onUploadCsv, false));
+		// リセットは右端に移動。押下時は確認ダイアログを表示する。
+		bar.appendChild(
+			createTabButton(
+				"fa-solid fa-trash",
+				"リセット",
+				function () {
+					if (!actions || typeof actions.onReset !== "function") return;
+					openConfirmModal({
+						title: "回答をリセット",
+						message: "すべての回答をリセットして最初からに戻しますか？",
+						onConfirm: actions.onReset,
+					});
+				},
+				false
+			)
 		);
 
 		shell.appendChild(bar);
@@ -206,17 +276,28 @@
 		var correctState = state.answers[state.currentIndex] === "correct";
 		var incorrectState = state.answers[state.currentIndex] === "incorrect";
 
-		var correctButton = createButton(
-			"正解",
-			"rounded-2xl px-4 py-3 text-base font-bold text-white " + (correctState ? "bg-emerald-600" : "bg-emerald-500 hover:bg-emerald-600"),
-			actions && actions.onCorrect
-		);
+		var correctClass = "rounded-2xl px-4 py-3 text-base font-bold text-white ";
+		if (correctState) {
+			correctClass += "bg-emerald-600";
+		} else if (incorrectState) {
+			// 相手が選択済みのときは薄く表示
+			correctClass += "bg-emerald-500 opacity-40";
+		} else {
+			correctClass += "bg-emerald-500 hover:bg-emerald-600";
+		}
 
-		var incorrectButton = createButton(
-			"不正解",
-			"rounded-2xl px-4 py-3 text-base font-bold text-white " + (incorrectState ? "bg-rose-600" : "bg-rose-500 hover:bg-rose-600"),
-			actions && actions.onIncorrect
-		);
+		var incorrectClass = "rounded-2xl px-4 py-3 text-base font-bold text-white ";
+		if (incorrectState) {
+			incorrectClass += "bg-rose-600";
+		} else if (correctState) {
+			// 相手が選択済みのときは薄く表示
+			incorrectClass += "bg-rose-500 opacity-40";
+		} else {
+			incorrectClass += "bg-rose-500 hover:bg-rose-600";
+		}
+
+		var correctButton = createButton("正解", correctClass, actions && actions.onCorrect);
+		var incorrectButton = createButton("不正解", incorrectClass, actions && actions.onIncorrect);
 
 		if (state.side === "answer") {
 			footer.appendChild(correctButton);

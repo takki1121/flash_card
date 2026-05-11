@@ -7,6 +7,7 @@
 	var unbindKeyboardHandlers = null;
 	var unbindTapHandler = null;
 	var unbindSwipeHandlers = null;
+	var csvUploadInput = null;
 
 	// 不正解カードの一覧を作る。
 	function getIncorrectCardIndexes() {
@@ -69,6 +70,58 @@
 		});
 	}
 
+	// アップロード用inputを初期化する。
+	function ensureCsvUploadInput() {
+		if (csvUploadInput) {
+			return;
+		}
+
+		csvUploadInput = document.createElement("input");
+		csvUploadInput.type = "file";
+		csvUploadInput.accept = ".csv,text/csv";
+		csvUploadInput.className = "hidden";
+
+		csvUploadInput.addEventListener("change", async function () {
+			if (!csvUploadInput.files || csvUploadInput.files.length === 0) {
+				return;
+			}
+
+			var file = csvUploadInput.files[0];
+			csvUploadInput.value = "";
+			await uploadNewCards(file);
+		});
+
+		document.body.appendChild(csvUploadInput);
+	}
+
+	// 任意CSVでカードセットを差し替える。
+	async function uploadNewCards(file) {
+		var loadResult = await FlashcardData.loadCardsFromFile(file);
+		if (!loadResult.ok) {
+			window.alert(loadResult.message || "CSVの読み込みに失敗しました。");
+			return;
+		}
+
+		cards = loadResult.cards;
+		FlashcardStorage.saveCards(cards);
+		FlashcardStorage.resetState();
+		state = createState(loadResult.totalCount, null);
+		syncCurrentCard();
+		syncDisplayProgress();
+		bindInputHandlers();
+		renderCurrentView();
+	}
+
+	// CSVアップロードを開始する。
+	function triggerCsvUpload() {
+		if (!state || state.screen === "error") {
+			return;
+		}
+
+		ensureCsvUploadInput();
+		csvUploadInput.click();
+	}
+
 	// 現在の画面を描画する。
 	function renderCurrentView() {
 		if (!root || !state) {
@@ -85,6 +138,7 @@
 				onRestart: restartFromBeginning,
 				onReset: resetAll,
 				onReviewIncorrect: startIncorrectReview,
+				onUploadCsv: triggerCsvUpload,
 			});
 			return;
 		}
@@ -95,6 +149,7 @@
 				onReset: resetAll,
 				onRestart: restartFromBeginning,
 				onReviewIncorrect: startIncorrectReview,
+				onUploadCsv: triggerCsvUpload,
 				onBackToResult: backToResultScreen,
 				onCorrect: function () {
 					setAnswer("correct");
@@ -112,6 +167,7 @@
 			onReset: resetAll,
 			onRestart: restartFromBeginning,
 			onReviewIncorrect: startIncorrectReview,
+			onUploadCsv: triggerCsvUpload,
 			onCorrect: function () {
 				setAnswer("correct");
 			},
@@ -335,7 +391,19 @@
 			return;
 		}
 
-		var loadResult = await FlashcardData.loadCards();
+		var storedCards = FlashcardStorage.loadCards();
+		var loadResult;
+
+		if (storedCards && storedCards.length > 0) {
+			loadResult = {
+				ok: true,
+				cards: storedCards,
+				totalCount: storedCards.length,
+			};
+		} else {
+			loadResult = await FlashcardData.loadCards();
+		}
+
 		if (!loadResult.ok) {
 			state = {
 				screen: "error",
