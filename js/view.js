@@ -84,7 +84,21 @@
 		shell.className = "mx-auto w-full max-w-3xl px-4 pb-4";
 
 		var bar = document.createElement("div");
-		bar.className = "grid grid-cols-3 gap-2 rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-slate-200 backdrop-blur";
+		bar.className = "grid grid-cols-4 gap-2 rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-slate-200 backdrop-blur";
+
+		// 左端: 進捗表示（学習/レビューは現在/総数、結果画面は総数/総数）
+		var progressWrap = document.createElement("div");
+		progressWrap.className = "flex items-center justify-center text-sm font-medium text-slate-600 px-2";
+		var progressText = document.createElement("span");
+		if (state && state.screen === "result") {
+			progressText.textContent = String(state.totalCount) + " / " + String(state.totalCount);
+		} else {
+			var dispIndex = typeof state.displayIndex === "number" ? state.displayIndex : state.currentIndex;
+			var dispTotal = typeof state.displayTotalCount === "number" ? state.displayTotalCount : state.totalCount;
+			progressText.textContent = formatProgress(dispIndex, dispTotal);
+		}
+		progressWrap.appendChild(progressText);
+		bar.appendChild(progressWrap);
 
 		function createTabButton(iconClass, label, onClick, isDisabled) {
 			var button = document.createElement("button");
@@ -139,11 +153,7 @@
 		var leftHeader = document.createElement("div");
 		leftHeader.className = "flex items-center gap-2";
 
-		var progress = document.createElement("p");
-		progress.className = "text-sm font-medium text-slate-600";
-		progress.textContent = formatProgress(displayIndex, displayTotalCount);
 
-		leftHeader.appendChild(progress);
 
 		if (state.screen === "incorrectReview") {
 			var reviewBadge = document.createElement("span");
@@ -202,13 +212,11 @@
 		if (state.side === "answer") {
 			footer.appendChild(correctButton);
 			footer.appendChild(incorrectButton);
+			card.appendChild(footer);
 		}
 
 		outer.appendChild(header);
 		outer.appendChild(card);
-		if (state.side === "answer") {
-			outer.appendChild(footer);
-		}
 
 		root.appendChild(outer);
 		root.appendChild(createBottomTabBar(state, actions));
@@ -227,11 +235,7 @@
 		var header = createPanel();
 		header.className += " flex flex-wrap items-center justify-between gap-3";
 
-		var progress = document.createElement("p");
-		progress.className = "text-sm font-medium text-slate-600";
-		progress.textContent = String(state.totalCount) + " / " + String(state.totalCount);
 
-		header.appendChild(progress);
 		header.appendChild(document.createElement("div"));
 
 		var summary = createPanel();
