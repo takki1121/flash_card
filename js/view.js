@@ -189,6 +189,15 @@
 		content.textContent = state.side === "answer" ? state.card.answer : state.card.question;
 
 		card.appendChild(label);
+
+		// 不正解のみレビュー中はカード内に目立つバッジを表示する
+		if (state && state.screen === "incorrectReview") {
+			var cardBadge = document.createElement("div");
+			cardBadge.className = "mb-3 inline-flex items-center rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-700";
+			cardBadge.textContent = "不正解のみモード";
+			card.appendChild(cardBadge);
+		}
+
 		card.appendChild(content);
 
 		var footer = document.createElement("div");
@@ -215,7 +224,6 @@
 			card.appendChild(footer);
 		}
 
-		outer.appendChild(header);
 		outer.appendChild(card);
 
 		root.appendChild(outer);
@@ -232,11 +240,7 @@
 		var outer = document.createElement("div");
 		outer.className = "space-y-4";
 
-		var header = createPanel();
-		header.className += " flex flex-wrap items-center justify-between gap-3";
 
-
-		header.appendChild(document.createElement("div"));
 
 		var summary = createPanel();
 		summary.className += " space-y-3";
@@ -288,7 +292,7 @@
 		incorrectPanel.appendChild(incorrectTitle);
 		incorrectPanel.appendChild(incorrectList);
 
-		outer.appendChild(header);
+
 		outer.appendChild(summary);
 		outer.appendChild(incorrectPanel);
 
